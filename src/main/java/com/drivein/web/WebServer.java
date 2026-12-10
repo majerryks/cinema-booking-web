@@ -3,6 +3,7 @@ package com.drivein.web;
 import com.drivein.model.TariffType;
 import com.drivein.model.Ticket;
 import com.drivein.service.BookingService;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -42,6 +43,7 @@ public class WebServer {
         server.createContext("/api/price", this::handlePrice);
         server.createContext("/api/book", this::handleBook);
         server.createContext("/api/pay", this::handlePay);
+        server.createContext("/api/pay-all", this::handlePayAll);
         server.createContext("/api/cancel", this::handleCancel);
         server.createContext("/api/receipt", this::handleReceipt);
         server.start();
@@ -61,6 +63,7 @@ public class WebServer {
             }
             byte[] html = in.readAllBytes();
             exchange.getResponseHeaders().set("Content-Type", "text/html; charset=utf-8");
+            exchange.getResponseHeaders().set("Cache-Control", "no-store, no-cache, must-revalidate");
             exchange.sendResponseHeaders(HTTP_OK, html.length);
             try (OutputStream out = exchange.getResponseBody()) {
                 out.write(html);
@@ -112,16 +115,40 @@ public class WebServer {
                     form.popcorn,
                     form.promoCode
             );
+            if (form.payNow) {
+                for (int i = 0; i < created.size(); i++) {
+                    created.set(i, bookingService.pay(created.get(i).getId()));
+                }
+            }
             sendJson(exchange, HTTP_OK, Map.of("tickets", created, "count", created.size()));
         } catch (IllegalStateException e) {
             sendJson(exchange, HTTP_CONFLICT, Map.of("error", e.getMessage()));
-        } catch (IllegalArgumentException e) {
-            sendJson(exchange, HTTP_BAD_REQUEST, Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            sendJson(exchange, HTTP_BAD_REQUEST, Map.of("error", e.getMessage() == null ? "Помилка даних запиту" : e.getMessage()));
         }
     }
 
     private void handlePay(HttpExchange exchange) throws IOException {
         handleTicketAction(exchange, true);
+    }
+
+    private void handlePayAll(HttpExchange exchange) throws IOException {
+        if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+            sendJson(exchange, HTTP_METHOD_NOT_ALLOWED, Map.of("error", "Очікується POST"));
+            return;
+        }
+        try {
+            int paidCount = 0;
+            for (Ticket ticket : bookingService.getAllTickets()) {
+                if (ticket.getStatus() == com.drivein.model.TicketStatus.RESERVED) {
+                    bookingService.pay(ticket.getId());
+                    paidCount++;
+                }
+            }
+            sendJson(exchange, HTTP_OK, Map.of("paidCount", paidCount));
+        } catch (Exception e) {
+            sendJson(exchange, HTTP_BAD_REQUEST, Map.of("error", e.getMessage()));
+        }
     }
 
     private void handleCancel(HttpExchange exchange) throws IOException {
@@ -164,6 +191,7 @@ public class WebServer {
     private void sendText(HttpExchange exchange, int status, String content, String contentType) throws IOException {
         byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", contentType);
+        exchange.getResponseHeaders().set("Cache-Control", "no-store, no-cache, must-revalidate");
         exchange.sendResponseHeaders(status, bytes.length);
         try (OutputStream out = exchange.getResponseBody()) {
             out.write(bytes);
@@ -184,6 +212,7 @@ public class WebServer {
         return params;
     }
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class BookForm {
         public String screeningId;
         public String seatCode;
@@ -193,5 +222,6 @@ public class WebServer {
         public String tariff;
         public boolean popcorn;
         public String promoCode;
+        public boolean payNow;
     }
 }

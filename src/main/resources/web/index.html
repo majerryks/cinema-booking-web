@@ -61,6 +61,19 @@
             border-bottom: 1px solid #edf0f4;
             padding-bottom: 8px;
         }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #edf0f4;
+            padding-bottom: 8px;
+            margin-bottom: 12px;
+        }
+        .card-header h2 {
+            margin: 0;
+            border: none;
+            padding: 0;
+        }
         .screen-bar {
             background: #2c4a6e;
             color: #fff;
@@ -133,6 +146,10 @@
             border-radius: 5px;
             font-size: 14px;
         }
+        .field input.input-error {
+            border-color: #dc2626;
+            background-color: #fef2f2;
+        }
         .price-box {
             background: #f8fafc;
             border: 1px solid #dbe2ea;
@@ -143,21 +160,28 @@
         }
         .price-box strong { font-size: 20px; color: #1f3b5c; }
         .price-hint { display: block; font-size: 12px; color: #64748b; margin-top: 2px; }
+        .btn-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
         .btn {
-            padding: 9px 14px;
+            padding: 10px 12px;
             border: none;
             border-radius: 5px;
             font-size: 14px;
             font-weight: bold;
             cursor: pointer;
         }
-        .btn-book { background: #2563eb; color: #fff; width: 100%; }
+        .btn-book { background: #2563eb; color: #fff; }
         .btn-book:hover { background: #1d4ed8; }
+        .btn-buy { background: #16a34a; color: #fff; }
+        .btn-buy:hover { background: #15803d; }
         .btn-sm { padding: 5px 9px; font-size: 12px; margin-right: 4px; }
         .btn-pay { background: #16a34a; color: #fff; }
         .btn-cancel { background: #dc2626; color: #fff; }
         .btn-txt { background: #475569; color: #fff; text-decoration: none; display: inline-block; }
-        .msg { margin-top: 10px; font-size: 13px; min-height: 18px; }
+        .msg { margin-top: 10px; font-size: 13px; min-height: 20px; font-weight: bold; }
         .msg.ok { color: #15803d; }
         .msg.err { color: #dc2626; }
         table {
@@ -203,7 +227,7 @@
             <h2>Оформлення квитків</h2>
             <div class="selected-row">
                 <span>Обрані місця: <strong id="selectedSeatsText">не обрано</strong></span>
-                <button id="clearSeatsBtn" class="clear-link" style="display:none;" onclick="clearSelectedSeats()">Очистити</button>
+                <button id="clearSeatsBtn" type="button" class="clear-link" style="display:none;" onclick="clearSelectedSeats()">Очистити</button>
             </div>
 
             <div class="field">
@@ -239,13 +263,19 @@
                 <span id="priceHint" class="price-hint"></span>
             </div>
 
-            <button id="bookButton" class="btn btn-book" onclick="bookSelectedSeats()">Забронювати квиток</button>
+            <div class="btn-row">
+                <button id="bookButton" type="button" class="btn btn-book" onclick="submitOrder(false)">Забронювати</button>
+                <button id="buyButton" type="button" class="btn btn-buy" onclick="submitOrder(true)">Купити квитки</button>
+            </div>
             <div id="messageBox" class="msg"></div>
         </div>
     </div>
 
     <div class="card">
-        <h2>Список бронювань (зберігається в data/tickets.json)</h2>
+        <div class="card-header">
+            <h2>Мої бронювання та квитки</h2>
+            <button id="payAllBtn" type="button" class="btn btn-sm btn-pay" style="display:none;" onclick="payAllReserved()">Оплатити всі заброньовані</button>
+        </div>
         <table>
             <thead>
             <tr>
@@ -274,20 +304,24 @@
     const statusNames = { RESERVED: "Заброньовано", PAID: "Оплачено", CANCELLED: "Скасовано" };
 
     async function loadState() {
-        const res = await fetch('/api/state');
-        state = await res.json();
-        const select = document.getElementById('screeningSelect');
-        const currentId = select.value || (state.screenings[0] && state.screenings[0].id);
+        try {
+            const res = await fetch('/api/state', { cache: 'no-store' });
+            state = await res.json();
+            const select = document.getElementById('screeningSelect');
+            const currentId = select.value || (state.screenings[0] && state.screenings[0].id);
 
-        select.innerHTML = state.screenings.map(s =>
-            `<option value="${s.id}">${s.title} • ${s.dateTime} (${s.basePrice} грн)</option>`
-        ).join('');
-        if (currentId) select.value = currentId;
+            select.innerHTML = state.screenings.map(s =>
+                `<option value="${s.id}">${s.title} • ${s.dateTime} (${s.basePrice} грн)</option>`
+            ).join('');
+            if (currentId) select.value = currentId;
 
-        renderGrid();
-        renderTable();
-        updateSelectionSummary();
-        updatePrice();
+            renderGrid();
+            renderTable();
+            updateSelectionSummary();
+            await updatePrice();
+        } catch (err) {
+            showMessage('Не вдалося завантажити дані із сервера.', true);
+        }
     }
 
     function currentScreening() {
@@ -319,6 +353,7 @@
                 const code = rowChar + n;
                 const ticket = activeMap[code];
                 const btn = document.createElement('button');
+                btn.type = 'button';
                 btn.className = 'seat';
 
                 if (ticket) {
@@ -360,17 +395,18 @@
         const text = document.getElementById('selectedSeatsText');
         const clearBtn = document.getElementById('clearSeatsBtn');
         const bookBtn = document.getElementById('bookButton');
+        const buyBtn = document.getElementById('buyButton');
 
         if (selectedSeats.length === 0) {
             text.textContent = 'не обрано';
             clearBtn.style.display = 'none';
-            bookBtn.textContent = 'Забронювати квиток';
+            bookBtn.textContent = 'Забронювати';
+            buyBtn.textContent = 'Купити квитки';
         } else {
             text.textContent = `${selectedSeats.join(', ')} (${selectedSeats.length} шт.)`;
             clearBtn.style.display = 'inline';
-            bookBtn.textContent = selectedSeats.length === 1
-                ? 'Забронювати 1 квиток'
-                : `Забронювати квитки (${selectedSeats.length} шт.)`;
+            bookBtn.textContent = `Забронювати (${selectedSeats.length})`;
+            buyBtn.textContent = `Купити (${selectedSeats.length})`;
         }
     }
 
@@ -383,7 +419,7 @@
             popcorn: document.getElementById('popcornCheck').checked,
             promo: document.getElementById('promoCode').value
         });
-        const res = await fetch('/api/price?' + params.toString());
+        const res = await fetch('/api/price?' + params.toString(), { cache: 'no-store' });
         const data = await res.json();
         if (res.ok) {
             unitPrice = data.price;
@@ -405,59 +441,100 @@
         } else {
             const total = unitPrice * count;
             priceEl.textContent = total.toFixed(2) + ' грн';
-            hintEl.textContent = `${count} квитки × ${unitPrice.toFixed(2)} грн`;
+            hintEl.textContent = `${count} квитків × ${unitPrice.toFixed(2)} грн`;
         }
     }
 
-    async function bookSelectedSeats() {
+    async function submitOrder(payNow) {
+        const nameInput = document.getElementById('customerName');
+        nameInput.classList.remove('input-error');
+
         if (selectedSeats.length === 0) {
             showMessage('Спочатку оберіть одне або кілька вільних місць на схемі залу.', true);
             return;
         }
+        if (!nameInput.value.trim()) {
+            nameInput.classList.add('input-error');
+            nameInput.focus();
+            showMessage("Введіть ім'я відвідувача.", true);
+            return;
+        }
+
         const screening = currentScreening();
         const body = {
             screeningId: screening.id,
             seatCodes: selectedSeats,
-            customerName: document.getElementById('customerName').value,
+            customerName: nameInput.value,
             phoneNumber: document.getElementById('phoneNumber').value,
             tariff: document.getElementById('tariffSelect').value,
             popcorn: document.getElementById('popcornCheck').checked,
-            promoCode: document.getElementById('promoCode').value
+            promoCode: document.getElementById('promoCode').value,
+            payNow: payNow
         };
-        const res = await fetch('/api/book', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-        });
-        const data = await res.json();
-        if (!res.ok) {
-            showMessage(data.error || 'Помилка бронювання', true);
-            return;
+
+        try {
+            const res = await fetch('/api/book', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showMessage(data.error || 'Помилка оформлення', true);
+                return;
+            }
+            const seatsList = data.tickets.map(t => t.seatCode).join(', ');
+            selectedSeats = [];
+            nameInput.value = '';
+            document.getElementById('phoneNumber').value = '';
+            document.getElementById('promoCode').value = '';
+            document.getElementById('popcornCheck').checked = false;
+
+            const actionText = payNow ? 'Куплено та оплачено' : 'Заброньовано';
+            showMessage(`${actionText} (${data.count} шт.): ${seatsList}.`, false);
+            await loadState();
+        } catch (err) {
+            showMessage('Помилка зв’язку із сервером: ' + err.message, true);
         }
-        const bookedList = data.tickets.map(t => t.seatCode).join(', ');
-        selectedSeats = [];
-        document.getElementById('customerName').value = '';
-        document.getElementById('phoneNumber').value = '';
-        document.getElementById('promoCode').value = '';
-        document.getElementById('popcornCheck').checked = false;
-        showMessage(`Успішно заброньовано (${data.count} шт.): ${bookedList}.`, false);
-        await loadState();
+    }
+
+    async function payAllReserved() {
+        try {
+            const res = await fetch('/api/pay-all', { method: 'POST' });
+            const data = await res.json();
+            if (!res.ok) {
+                showMessage(data.error || 'Помилка оплати', true);
+                return;
+            }
+            showMessage(`Оплачено квитків: ${data.paidCount}.`, false);
+            await loadState();
+        } catch (err) {
+            showMessage('Помилка зв’язку із сервером: ' + err.message, true);
+        }
     }
 
     async function ticketAction(endpoint, id) {
-        const res = await fetch(`${endpoint}?id=${encodeURIComponent(id)}`, { method: 'POST' });
-        const data = await res.json();
-        if (!res.ok) {
-            showMessage(data.error || 'Помилка операції', true);
-            return;
+        try {
+            const res = await fetch(`${endpoint}?id=${encodeURIComponent(id)}`, { method: 'POST' });
+            const data = await res.json();
+            if (!res.ok) {
+                showMessage(data.error || 'Помилка операції', true);
+                return;
+            }
+            showMessage(`Статус квитка ${id} оновлено: ${statusNames[data.status]}.`, false);
+            await loadState();
+        } catch (err) {
+            showMessage('Помилка зв’язку із сервером: ' + err.message, true);
         }
-        showMessage(`Статус квитка ${id} оновлено: ${statusNames[data.status]}.`, false);
-        await loadState();
     }
 
     function renderTable() {
         const body = document.getElementById('ticketsBody');
+        const payAllBtn = document.getElementById('payAllBtn');
         const active = state.tickets.filter(t => t.status !== 'CANCELLED' && t.seatCode);
+        const reservedCount = active.filter(t => t.status === 'RESERVED').length;
+        payAllBtn.style.display = reservedCount >= 2 ? 'inline-block' : 'none';
+
         if (active.length === 0) {
             body.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#777;">Активних бронювань поки немає</td></tr>';
             return;
@@ -473,8 +550,8 @@
                 <td>${t.totalPrice.toFixed(2)} грн</td>
                 <td>${statusNames[t.status] || t.status}</td>
                 <td>
-                    ${t.status === 'RESERVED' ? `<button class="btn btn-sm btn-pay" onclick="ticketAction('/api/pay','${t.id}')">Оплатити</button>` : ''}
-                    <button class="btn btn-sm btn-cancel" onclick="ticketAction('/api/cancel','${t.id}')">Скасувати</button>
+                    ${t.status === 'RESERVED' ? `<button type="button" class="btn btn-sm btn-pay" onclick="ticketAction('/api/pay','${t.id}')">Оплатити</button>` : ''}
+                    <button type="button" class="btn btn-sm btn-cancel" onclick="ticketAction('/api/cancel','${t.id}')">Скасувати</button>
                     <a class="btn btn-sm btn-txt" href="/api/receipt?id=${encodeURIComponent(t.id)}">Квиток .txt</a>
                 </td>
             </tr>
@@ -487,6 +564,9 @@
         box.className = 'msg ' + (isError ? 'err' : 'ok');
     }
 
+    document.getElementById('customerName').addEventListener('input', (e) => {
+        e.target.classList.remove('input-error');
+    });
     document.getElementById('screeningSelect').addEventListener('change', () => {
         selectedSeats = [];
         renderGrid();
