@@ -13,18 +13,27 @@ public class BookingService {
 
     private static final int DEFAULT_ROWS = 3;
     private static final int DEFAULT_BAYS_PER_ROW = 6;
+    private static final double FIRST_SCREENING_PRICE = 250.0;
+    private static final double SECOND_SCREENING_PRICE = 270.0;
+    private static final double THIRD_SCREENING_PRICE = 220.0;
 
     private final TicketRepository repository;
     private final PricingCalculator calculator;
     private final List<Screening> screenings;
 
     public BookingService(TicketRepository repository, PricingCalculator calculator) {
+        if (repository == null || calculator == null) {
+            throw new IllegalArgumentException("Репозиторій та калькулятор обов'язкові");
+        }
         this.repository = repository;
         this.calculator = calculator;
         this.screenings = List.of(
-                new Screening("S1", "Назад у майбутнє (1985)", "Пт, 21:00", "104.5 FM", 250.0, DEFAULT_ROWS, DEFAULT_BAYS_PER_ROW),
-                new Screening("S2", "Кримінальне чтиво (1994)", "Сб, 22:00", "101.9 FM", 270.0, DEFAULT_ROWS, DEFAULT_BAYS_PER_ROW),
-                new Screening("S3", "Бріолін (1978)", "Нд, 20:30", "98.7 FM", 220.0, DEFAULT_ROWS, DEFAULT_BAYS_PER_ROW)
+                new Screening("S1", "Назад у майбутнє (1985)", "Пт, 21:00", "104.5 FM",
+                        FIRST_SCREENING_PRICE, DEFAULT_ROWS, DEFAULT_BAYS_PER_ROW),
+                new Screening("S2", "Кримінальне чтиво (1994)", "Сб, 22:00", "101.9 FM",
+                        SECOND_SCREENING_PRICE, DEFAULT_ROWS, DEFAULT_BAYS_PER_ROW),
+                new Screening("S3", "Бріолін (1978)", "Нд, 20:30", "98.7 FM",
+                        THIRD_SCREENING_PRICE, DEFAULT_ROWS, DEFAULT_BAYS_PER_ROW)
         );
     }
 
@@ -33,10 +42,7 @@ public class BookingService {
     }
 
     public double previewPrice(String screeningId, TariffType tariff, boolean popcorn, String promoCode) {
-        Screening screening = screenings.stream()
-                .filter(s -> s.id().equals(screeningId))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Сеанс не знайдено: " + screeningId));
+        Screening screening = requireScreening(screeningId);
         return calculator.calculate(screening.basePrice(), tariff, popcorn, promoCode);
     }
 
@@ -49,14 +55,11 @@ public class BookingService {
             boolean popcorn,
             String promoCode
     ) {
-        Screening screening = screenings.stream()
-                .filter(s -> s.id().equals(screeningId))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Сеанс не знайдено: " + screeningId));
-
+        Screening screening = requireScreening(screeningId);
         if (!screening.hasBay(bayCode)) {
             throw new IllegalArgumentException("Паркомісце не існує: " + bayCode);
         }
+
         String normalizedBay = bayCode.trim().toUpperCase(Locale.ROOT);
         if (repository.findActive(screening.id(), normalizedBay).isPresent()) {
             throw new IllegalStateException("Паркомісце " + normalizedBay + " вже зайняте!");
@@ -75,15 +78,13 @@ public class BookingService {
     }
 
     public synchronized Ticket pay(String ticketId) {
-        Ticket ticket = repository.findById(ticketId)
-                .orElseThrow(() -> new IllegalArgumentException("Квиток не знайдено: " + ticketId));
+        Ticket ticket = requireTicket(ticketId);
         ticket.markPaid();
         return repository.save(ticket);
     }
 
     public synchronized Ticket cancel(String ticketId) {
-        Ticket ticket = repository.findById(ticketId)
-                .orElseThrow(() -> new IllegalArgumentException("Квиток не знайдено: " + ticketId));
+        Ticket ticket = requireTicket(ticketId);
         ticket.cancel();
         return repository.save(ticket);
     }
@@ -93,8 +94,7 @@ public class BookingService {
     }
 
     public String buildReceiptText(String ticketId) {
-        Ticket ticket = repository.findById(ticketId)
-                .orElseThrow(() -> new IllegalArgumentException("Квиток не знайдено: " + ticketId));
+        Ticket ticket = requireTicket(ticketId);
         Screening screening = screenings.stream()
                 .filter(s -> s.id().equals(ticket.getScreeningId()))
                 .findFirst()
@@ -116,5 +116,17 @@ public class BookingService {
                 + "Статус:       " + ticket.getStatus().getLabel() + "\n"
                 + "Сума:         " + ticket.getTotalPrice() + " грн\n"
                 + "===========================================\n";
+    }
+
+    private Screening requireScreening(String screeningId) {
+        return screenings.stream()
+                .filter(s -> s.id().equals(screeningId))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Сеанс не знайдено: " + screeningId));
+    }
+
+    private Ticket requireTicket(String ticketId) {
+        return repository.findById(ticketId)
+                .orElseThrow(() -> new IllegalArgumentException("Квиток не знайдено: " + ticketId));
     }
 }
