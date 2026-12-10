@@ -106,6 +106,24 @@
         }
         .legend span { display: inline-flex; align-items: center; gap: 5px; }
         .dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+        .selected-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: #555;
+            margin-bottom: 10px;
+        }
+        .clear-link {
+            background: none;
+            border: none;
+            color: #dc2626;
+            font-size: 12px;
+            cursor: pointer;
+            text-decoration: underline;
+            padding: 0;
+        }
         .field { margin-bottom: 11px; }
         .field label { display: block; font-size: 13px; margin-bottom: 4px; color: #333; }
         .field input[type="text"], .field input[type="tel"], .field select {
@@ -124,6 +142,7 @@
             font-size: 15px;
         }
         .price-box strong { font-size: 20px; color: #1f3b5c; }
+        .price-hint { display: block; font-size: 12px; color: #64748b; margin-top: 2px; }
         .btn {
             padding: 9px 14px;
             border: none;
@@ -159,7 +178,7 @@
     <header>
         <div>
             <h1>Кінотеатр «Сінема Хол»</h1>
-            <p>Онлайн-бронювання місць у кінозалі</p>
+            <p>Онлайн-бронювання місць у кінозалі (можна обрати кілька місць одразу)</p>
         </div>
         <div>
             <label for="screeningSelect" style="font-size: 13px; margin-right: 6px;">Фільм та сеанс:</label>
@@ -173,7 +192,7 @@
             <div class="screen-bar">ЕКРАН КІНОЗАЛУ • <span id="hallBadge">Зал 1 (IMAX)</span></div>
             <div id="seatGrid" class="grid"></div>
             <div class="legend">
-                <span><i class="dot" style="background:#34a853"></i> Вільне</span>
+                <span><i class="dot" style="background:#34a853"></i> Вільне (клік — додати/зняти)</span>
                 <span><i class="dot" style="background:#e0a800"></i> Обране</span>
                 <span><i class="dot" style="background:#4a6cf7"></i> Заброньовано</span>
                 <span><i class="dot" style="background:#e53e3e"></i> Оплачено</span>
@@ -181,10 +200,11 @@
         </div>
 
         <div class="card">
-            <h2>Оформлення квитка</h2>
-            <p style="font-size: 13px; color: #555; margin-top: 0;">
-                Обране місце в залі: <strong id="selectedSeatText">не обрано</strong>
-            </p>
+            <h2>Оформлення квитків</h2>
+            <div class="selected-row">
+                <span>Обрані місця: <strong id="selectedSeatsText">не обрано</strong></span>
+                <button id="clearSeatsBtn" class="clear-link" style="display:none;" onclick="clearSelectedSeats()">Очистити</button>
+            </div>
 
             <div class="field">
                 <label for="customerName">Ім'я відвідувача *</label>
@@ -206,7 +226,7 @@
             </div>
 
             <div class="field">
-                <label><input type="checkbox" id="popcornCheck"> Додати попкорн (+100 грн)</label>
+                <label><input type="checkbox" id="popcornCheck"> Додати попкорн (+100 грн до кожного квитка)</label>
             </div>
 
             <div class="field">
@@ -215,10 +235,11 @@
             </div>
 
             <div class="price-box">
-                До сплати: <strong id="priceValue">0 грн</strong>
+                До сплати: <strong id="priceValue">0.00 грн</strong>
+                <span id="priceHint" class="price-hint"></span>
             </div>
 
-            <button class="btn btn-book" onclick="bookSelectedSeat()">Забронювати квиток</button>
+            <button id="bookButton" class="btn btn-book" onclick="bookSelectedSeats()">Забронювати квиток</button>
             <div id="messageBox" class="msg"></div>
         </div>
     </div>
@@ -246,7 +267,8 @@
 
 <script>
     let state = { screenings: [], tickets: [] };
-    let selectedSeat = null;
+    let selectedSeats = [];
+    let unitPrice = 0;
 
     const tariffNames = { STANDARD: "Стандартний", STUDENT: "Студентський", VIP: "VIP" };
     const statusNames = { RESERVED: "Заброньовано", PAID: "Оплачено", CANCELLED: "Скасовано" };
@@ -264,6 +286,7 @@
 
         renderGrid();
         renderTable();
+        updateSelectionSummary();
         updatePrice();
     }
 
@@ -304,21 +327,51 @@
                     btn.innerHTML = `${code}<small>${isPaid ? 'Оплач.' : 'Бронь'}</small>`;
                     btn.title = `${ticket.customerName} (${ticket.id})`;
                 } else {
-                    const isSelected = selectedSeat === code;
+                    const isSelected = selectedSeats.includes(code);
                     btn.classList.add(isSelected ? 'selected' : 'free');
                     btn.innerHTML = `${code}<small>${isSelected ? 'Обрано' : 'Вільно'}</small>`;
-                    btn.onclick = () => selectSeat(code);
+                    btn.onclick = () => toggleSeat(code);
                 }
                 grid.appendChild(btn);
             }
         }
     }
 
-    function selectSeat(code) {
-        selectedSeat = code;
-        document.getElementById('selectedSeatText').textContent = code;
+    function toggleSeat(code) {
+        if (selectedSeats.includes(code)) {
+            selectedSeats = selectedSeats.filter(s => s !== code);
+        } else {
+            selectedSeats.push(code);
+            selectedSeats.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+        }
         renderGrid();
-        updatePrice();
+        updateSelectionSummary();
+        renderPriceDisplay();
+    }
+
+    function clearSelectedSeats() {
+        selectedSeats = [];
+        renderGrid();
+        updateSelectionSummary();
+        renderPriceDisplay();
+    }
+
+    function updateSelectionSummary() {
+        const text = document.getElementById('selectedSeatsText');
+        const clearBtn = document.getElementById('clearSeatsBtn');
+        const bookBtn = document.getElementById('bookButton');
+
+        if (selectedSeats.length === 0) {
+            text.textContent = 'не обрано';
+            clearBtn.style.display = 'none';
+            bookBtn.textContent = 'Забронювати квиток';
+        } else {
+            text.textContent = `${selectedSeats.join(', ')} (${selectedSeats.length} шт.)`;
+            clearBtn.style.display = 'inline';
+            bookBtn.textContent = selectedSeats.length === 1
+                ? 'Забронювати 1 квиток'
+                : `Забронювати квитки (${selectedSeats.length} шт.)`;
+        }
     }
 
     async function updatePrice() {
@@ -333,19 +386,38 @@
         const res = await fetch('/api/price?' + params.toString());
         const data = await res.json();
         if (res.ok) {
-            document.getElementById('priceValue').textContent = data.price.toFixed(2) + ' грн';
+            unitPrice = data.price;
+            renderPriceDisplay();
         }
     }
 
-    async function bookSelectedSeat() {
-        if (!selectedSeat) {
-            showMessage('Спочатку натисніть на вільне місце на схемі залу.', true);
+    function renderPriceDisplay() {
+        const count = selectedSeats.length;
+        const priceEl = document.getElementById('priceValue');
+        const hintEl = document.getElementById('priceHint');
+
+        if (count === 0) {
+            priceEl.textContent = unitPrice.toFixed(2) + ' грн';
+            hintEl.textContent = 'Ціна за 1 квиток (оберіть одне або кілька місць)';
+        } else if (count === 1) {
+            priceEl.textContent = unitPrice.toFixed(2) + ' грн';
+            hintEl.textContent = `1 квиток (${selectedSeats[0]})`;
+        } else {
+            const total = unitPrice * count;
+            priceEl.textContent = total.toFixed(2) + ' грн';
+            hintEl.textContent = `${count} квитки × ${unitPrice.toFixed(2)} грн`;
+        }
+    }
+
+    async function bookSelectedSeats() {
+        if (selectedSeats.length === 0) {
+            showMessage('Спочатку оберіть одне або кілька вільних місць на схемі залу.', true);
             return;
         }
         const screening = currentScreening();
         const body = {
             screeningId: screening.id,
-            seatCode: selectedSeat,
+            seatCodes: selectedSeats,
             customerName: document.getElementById('customerName').value,
             phoneNumber: document.getElementById('phoneNumber').value,
             tariff: document.getElementById('tariffSelect').value,
@@ -362,13 +434,13 @@
             showMessage(data.error || 'Помилка бронювання', true);
             return;
         }
-        selectedSeat = null;
-        document.getElementById('selectedSeatText').textContent = 'не обрано';
+        const bookedList = data.tickets.map(t => t.seatCode).join(', ');
+        selectedSeats = [];
         document.getElementById('customerName').value = '';
         document.getElementById('phoneNumber').value = '';
         document.getElementById('promoCode').value = '';
         document.getElementById('popcornCheck').checked = false;
-        showMessage(`Місце ${data.seatCode} заброньовано! Квиток ${data.id}.`, false);
+        showMessage(`Успішно заброньовано (${data.count} шт.): ${bookedList}.`, false);
         await loadState();
     }
 
@@ -416,9 +488,9 @@
     }
 
     document.getElementById('screeningSelect').addEventListener('change', () => {
-        selectedSeat = null;
-        document.getElementById('selectedSeatText').textContent = 'не обрано';
+        selectedSeats = [];
         renderGrid();
+        updateSelectionSummary();
         updatePrice();
     });
     document.getElementById('tariffSelect').addEventListener('change', updatePrice);

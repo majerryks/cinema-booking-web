@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -30,7 +31,6 @@ class BookingServiceTest {
 
     @Test
     void booksFirstAndLastBoundarySeatsInSixtySeatHall() {
-        // S1 basePrice = 260.0
         Ticket first = service.book("S1", "A1", "Дмитро", "+380 67 111 22 33", TariffType.STANDARD, false, "");
         // S1 basePrice = 260; STUDENT = 208; +100 popcorn = 308; RETRO10 (-10%) = 277.2
         Ticket last = service.book("S1", "f10", "Олена", "", TariffType.STUDENT, true, "RETRO10");
@@ -42,6 +42,28 @@ class BookingServiceTest {
 
         assertEquals("F10", last.getSeatCode());
         assertEquals(277.2, last.getTotalPrice());
+    }
+
+    @Test
+    void booksMultipleSeatsAtOnceAndRejectsAllIfOneIsAlreadyBooked() {
+        List<Ticket> group = service.bookMultiple(
+                "S1", List.of("C4", "c5", "C6"), "Катерина", "+380 99 123 45 67",
+                TariffType.STANDARD, false, ""
+        );
+
+        assertEquals(3, group.size());
+        assertEquals(List.of("C4", "C5", "C6"), group.stream().map(Ticket::getSeatCode).toList());
+        assertEquals(3, service.getAllTickets().size());
+
+        // Якщо одне місце зі списку (C5) зайняте — не має забронюватись жодне з (C3, C5)
+        assertThrows(IllegalStateException.class, () -> service.bookMultiple(
+                "S1", List.of("C3", "C5"), "Віктор", "", TariffType.STANDARD, false, ""
+        ));
+        assertEquals(3, service.getAllTickets().size());
+
+        assertThrows(IllegalArgumentException.class, () -> service.bookMultiple(
+                "S1", List.of(), "Віктор", "", TariffType.STANDARD, false, ""
+        ));
     }
 
     @Test
