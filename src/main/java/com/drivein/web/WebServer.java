@@ -14,6 +14,7 @@ import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class WebServer {
@@ -98,16 +99,20 @@ public class WebServer {
         try {
             BookForm form = mapper.readValue(exchange.getRequestBody(), BookForm.class);
             TariffType tariff = form.tariff == null ? TariffType.STANDARD : TariffType.valueOf(form.tariff);
-            Ticket created = bookingService.book(
+            List<String> requestedSeats = (form.seatCodes != null && !form.seatCodes.isEmpty())
+                    ? form.seatCodes
+                    : (form.seatCode != null ? List.of(form.seatCode) : List.of());
+
+            List<Ticket> created = bookingService.bookMultiple(
                     form.screeningId,
-                    form.seatCode,
+                    requestedSeats,
                     form.customerName,
                     form.phoneNumber,
                     tariff,
                     form.popcorn,
                     form.promoCode
             );
-            sendJson(exchange, HTTP_OK, created);
+            sendJson(exchange, HTTP_OK, Map.of("tickets", created, "count", created.size()));
         } catch (IllegalStateException e) {
             sendJson(exchange, HTTP_CONFLICT, Map.of("error", e.getMessage()));
         } catch (IllegalArgumentException e) {
@@ -182,6 +187,7 @@ public class WebServer {
     public static class BookForm {
         public String screeningId;
         public String seatCode;
+        public List<String> seatCodes;
         public String customerName;
         public String phoneNumber;
         public String tariff;

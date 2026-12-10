@@ -6,8 +6,11 @@ import com.drivein.model.Ticket;
 import com.drivein.pricing.PricingCalculator;
 import com.drivein.storage.TicketRepository;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 public class BookingService {
 
@@ -54,26 +57,41 @@ public class BookingService {
             boolean popcorn,
             String promoCode
     ) {
+        return bookMultiple(screeningId, List.of(seatCode), customerName, phoneNumber, tariff, popcorn, promoCode).get(0);
+    }
+
+    public synchronized List<Ticket> bookMultiple(
+            String screeningId,
+            List<String> seatCodes,
+            String customerName,
+            String phoneNumber,
+            TariffType tariff,
+            boolean popcorn,
+            String promoCode
+    ) {
+        if (seatCodes == null || seatCodes.isEmpty()) {
+            throw new IllegalArgumentException("Оберіть хоча б одне місце у залі");
+        }
         Screening screening = requireScreening(screeningId);
-        if (!screening.hasSeat(seatCode)) {
-            throw new IllegalArgumentException("Місце у залі не існує: " + seatCode);
+        List<String> normalizedSeats = normalizeAndValidateSeats(screening, seatCodes);
+
+        double pricePerTicket = calculator.calculate(screening.basePrice(), tariff, popcorn, promoCode);
+        List<Ticket> createdTickets = new ArrayList<>(normalizedSeats.size());
+        for (String seat : normalizedSeats) {
+            Ticket ticket = Ticket.builder(screening.id(), screening.title(), seat, customerName)
+                    .phoneNumber(phoneNumber)
+                    .tariffType(tariff)
+                    .popcorn(popcorn)
+                    .promoCode(promoCode)
+                    .totalPrice(pricePerTicket)
+                    .build();
+            createdTickets.add(ticket);
         }
 
-        String normalizedSeat = seatCode.trim().toUpperCase(Locale.ROOT);
-        if (repository.findActive(screening.id(), normalizedSeat).isPresent()) {
-            throw new IllegalStateException("Місце " + normalizedSeat + " вже зайняте!");
+        for (Ticket ticket : createdTickets) {
+            repository.save(ticket);
         }
-
-        double price = calculator.calculate(screening.basePrice(), tariff, popcorn, promoCode);
-        Ticket ticket = Ticket.builder(screening.id(), screening.title(), normalizedSeat, customerName)
-                .phoneNumber(phoneNumber)
-                .tariffType(tariff)
-                .popcorn(popcorn)
-                .promoCode(promoCode)
-                .totalPrice(price)
-                .build();
-
-        return repository.save(ticket);
+        return createdTickets;
     }
 
     public synchronized Ticket pay(String ticketId) {
@@ -115,6 +133,21 @@ public class BookingService {
                 + "Статус:         " + ticket.getStatus().getLabel() + "\n"
                 + "Сума:           " + ticket.getTotalPrice() + " грн\n"
                 + "======================================\n";
+    }
+
+    private List<String> normalizeAndValidateSeats(Screening screening, List<String> seatCodes) {
+        Set<String> uniqueSeats = new LinkedHashSet<>();
+        for (String rawSeat : seatCodes) {
+            if (!screening.hasSeat(rawSeat)) {
+                throw new IllegalArgumentException("Місце у залі не існує: " + rawSeat);
+            }
+            String normalized = rawSeat.trim().toUpperCase(Locale.ROOT);
+            if (repository.findActive(screening.id(), normalized).isPresent()) {
+                throw new IllegalStateException("Місце " + normalized + " вже зайняте!");
+            }
+            uniqueSeats.add(normalized);
+        }
+        return List.copyOf(uniqueSeats);
     }
 
     private Screening requireScreening(String screeningId) {
