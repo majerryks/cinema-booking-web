@@ -10,6 +10,11 @@ import java.util.Map;
 public class PricingCalculator {
 
     public static final double POPCORN_PRICE = 100.0;
+
+    private static final int MIN_DISCOUNT = 0;
+    private static final int MAX_DISCOUNT = 100;
+    private static final double PERCENT_BASE = 100.0;
+    private static final double ROUNDING_FACTOR = 100.0;
     private static final Map<String, Integer> PROMO_CODES = Map.of(
             "RETRO10", 10,
             "SALE20", 20
@@ -18,6 +23,9 @@ public class PricingCalculator {
     private final Map<TariffType, PricingStrategy> strategies = new EnumMap<>(TariffType.class);
 
     public PricingCalculator(List<PricingStrategy> strategyList) {
+        if (strategyList == null || strategyList.isEmpty()) {
+            throw new IllegalArgumentException("Список стратегій не може бути порожнім");
+        }
         for (PricingStrategy strategy : strategyList) {
             strategies.put(strategy.type(), strategy);
         }
@@ -35,28 +43,35 @@ public class PricingCalculator {
         if (basePrice <= 0) {
             throw new IllegalArgumentException("Базова ціна має бути більшою за 0");
         }
-        if (tariff == null || !strategies.containsKey(tariff)) {
+        PricingStrategy strategy = strategies.get(tariff);
+        if (strategy == null) {
             throw new IllegalArgumentException("Невідомий тариф: " + tariff);
         }
-        double sum = strategies.get(tariff).apply(basePrice);
-        if (popcorn) {
-            sum += POPCORN_PRICE;
-        }
-        int discount = 0;
-        if (promoCode != null && !promoCode.isBlank()) {
-            discount = PROMO_CODES.getOrDefault(promoCode.trim().toUpperCase(Locale.ROOT), 0);
-        }
-        return applyDiscount(sum, discount);
+
+        double subtotal = strategy.apply(basePrice) + (popcorn ? POPCORN_PRICE : 0.0);
+        int discountPercent = resolvePromoDiscount(promoCode);
+        return applyDiscount(subtotal, discountPercent);
     }
 
     public double applyDiscount(double amount, int discountPercent) {
         if (amount < 0) {
             throw new IllegalArgumentException("Сума не може бути від'ємною");
         }
-        if (discountPercent < 0 || discountPercent > 100) {
-            throw new IllegalArgumentException("Знижка має бути від 0 до 100%");
+        if (discountPercent < MIN_DISCOUNT || discountPercent > MAX_DISCOUNT) {
+            throw new IllegalArgumentException("Знижка має бути в межах 0..100%");
         }
-        double result = amount * (100 - discountPercent) / 100.0;
-        return Math.round(result * 100.0) / 100.0;
+        double discounted = amount * (MAX_DISCOUNT - discountPercent) / PERCENT_BASE;
+        return roundToTwoDecimals(discounted);
+    }
+
+    private int resolvePromoDiscount(String promoCode) {
+        if (promoCode == null || promoCode.isBlank()) {
+            return MIN_DISCOUNT;
+        }
+        return PROMO_CODES.getOrDefault(promoCode.trim().toUpperCase(Locale.ROOT), MIN_DISCOUNT);
+    }
+
+    private static double roundToTwoDecimals(double value) {
+        return Math.round(value * ROUNDING_FACTOR) / ROUNDING_FACTOR;
     }
 }
