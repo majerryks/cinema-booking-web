@@ -65,16 +65,16 @@ public class JsonTicketAdapter implements TicketRepository {
     }
 
     @Override
-    public synchronized Optional<Ticket> findActive(String screeningId, String bayCode) {
-        if (isBlank(screeningId) || isBlank(bayCode)) {
+    public synchronized Optional<Ticket> findActive(String screeningId, String seatCode) {
+        if (isBlank(screeningId) || isBlank(seatCode)) {
             return Optional.empty();
         }
         String normalizedScreening = screeningId.trim();
-        String normalizedBay = bayCode.trim().toUpperCase(Locale.ROOT);
+        String normalizedSeat = seatCode.trim().toUpperCase(Locale.ROOT);
         return findAll().stream()
-                .filter(t -> t.getStatus().isActive())
-                .filter(t -> t.getScreeningId().equals(normalizedScreening))
-                .filter(t -> t.getBayCode().equals(normalizedBay))
+                .filter(t -> t.getStatus() != null && t.getStatus().isActive())
+                .filter(t -> normalizedScreening.equals(t.getScreeningId()))
+                .filter(t -> normalizedSeat.equals(t.getSeatCode()))
                 .findFirst();
     }
 

@@ -100,9 +100,9 @@ public class WebServer {
             TariffType tariff = form.tariff == null ? TariffType.STANDARD : TariffType.valueOf(form.tariff);
             Ticket created = bookingService.book(
                     form.screeningId,
-                    form.bayCode,
+                    form.seatCode,
                     form.customerName,
-                    form.carPlate,
+                    form.phoneNumber,
                     tariff,
                     form.popcorn,
                     form.promoCode
@@ -181,9 +181,9 @@ public class WebServer {
 
     public static class BookForm {
         public String screeningId;
-        public String bayCode;
+        public String seatCode;
         public String customerName;
-        public String carPlate;
+        public String phoneNumber;
         public String tariff;
         public boolean popcorn;
         public String promoCode;

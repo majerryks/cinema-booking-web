@@ -29,17 +29,19 @@ class BookingServiceTest {
     }
 
     @Test
-    void booksFirstAndLastBoundaryBays() {
-        Ticket first = service.book("S1", "A1", "Дмитро", "KA1111AA", TariffType.STANDARD, false, "");
-        // S1 basePrice = 250; STUDENT = 200; +100 popcorn = 300; RETRO10 (-10%) = 270.0
-        Ticket last = service.book("S1", "c6", "Олена", "", TariffType.STUDENT, true, "RETRO10");
+    void booksFirstAndLastBoundarySeatsInSixtySeatHall() {
+        // S1 basePrice = 260.0
+        Ticket first = service.book("S1", "A1", "Дмитро", "+380 67 111 22 33", TariffType.STANDARD, false, "");
+        // S1 basePrice = 260; STUDENT = 208; +100 popcorn = 308; RETRO10 (-10%) = 277.2
+        Ticket last = service.book("S1", "f10", "Олена", "", TariffType.STUDENT, true, "RETRO10");
 
-        assertEquals("A1", first.getBayCode());
-        assertEquals(250.0, first.getTotalPrice());
+        assertEquals(8, service.getScreenings().size());
+        assertEquals("A1", first.getSeatCode());
+        assertEquals(260.0, first.getTotalPrice());
         assertEquals(TicketStatus.RESERVED, first.getStatus());
 
-        assertEquals("C6", last.getBayCode());
-        assertEquals(270.0, last.getTotalPrice());
+        assertEquals("F10", last.getSeatCode());
+        assertEquals(277.2, last.getTotalPrice());
     }
 
     @Test
@@ -49,14 +51,13 @@ class BookingServiceTest {
         assertThrows(IllegalStateException.class, () ->
                 service.book("S1", "B2", "Петро", "", TariffType.STANDARD, false, ""));
 
-        // Те саме місце на інший сеанс бронюється вільно
         Ticket otherScreening = service.book("S2", "B2", "Петро", "", TariffType.STANDARD, false, "");
         assertEquals("S2", otherScreening.getScreeningId());
     }
 
     @Test
-    void paysCancelsAndAllowsRebookingReleasedBay() {
-        Ticket ticket = service.book("S1", "A3", "Марія", "", TariffType.VIP, false, "");
+    void paysCancelsAndAllowsRebookingReleasedSeat() {
+        Ticket ticket = service.book("S1", "A3", "Марія", "+380 50 333 22 11", TariffType.VIP, false, "");
 
         Ticket paid = service.pay(ticket.getId());
         assertEquals(TicketStatus.PAID, paid.getStatus());
@@ -71,23 +72,26 @@ class BookingServiceTest {
     }
 
     @Test
-    void rejectsInvalidInputsAndBuildsReceiptText() {
+    void rejectsInvalidInputsAndBuildsReceiptTextWithPhoneAndHall() {
         assertThrows(IllegalArgumentException.class, () ->
                 service.book("UNKNOWN", "A1", "Іван", "", TariffType.STANDARD, false, ""));
         assertThrows(IllegalArgumentException.class, () ->
                 service.book("S1", "A0", "Іван", "", TariffType.STANDARD, false, ""));
         assertThrows(IllegalArgumentException.class, () ->
-                service.book("S1", "D1", "Іван", "", TariffType.STANDARD, false, ""));
+                service.book("S1", "A11", "Іван", "", TariffType.STANDARD, false, ""));
+        assertThrows(IllegalArgumentException.class, () ->
+                service.book("S1", "G1", "Іван", "", TariffType.STANDARD, false, ""));
         assertThrows(IllegalArgumentException.class, () ->
                 service.book("S1", "A1", "  ", "", TariffType.STANDARD, false, ""));
         assertThrows(IllegalArgumentException.class, () -> service.cancel("NO-SUCH-ID"));
         assertThrows(IllegalArgumentException.class, () -> service.pay(null));
 
-        Ticket created = service.book("S1", "B4", "Софія", "BC7777EE", TariffType.STANDARD, true, "");
+        Ticket created = service.book("S1", "C5", "Софія", "+380 63 999 88 77", TariffType.STANDARD, true, "");
         String receipt = service.buildReceiptText(created.getId());
         assertTrue(receipt.contains(created.getId()));
-        assertTrue(receipt.contains("B4"));
+        assertTrue(receipt.contains("C5"));
         assertTrue(receipt.contains("Софія"));
-        assertTrue(receipt.contains("104.5 FM"));
+        assertTrue(receipt.contains("+380 63 999 88 77"));
+        assertTrue(receipt.contains("Зал 1 (IMAX)"));
     }
 }

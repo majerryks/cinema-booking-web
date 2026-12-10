@@ -24,13 +24,13 @@ class JsonTicketAdapterTest {
         Path file = tempDir.resolve("data/tickets.json");
         JsonTicketAdapter writer = new JsonTicketAdapter(file);
 
-        Ticket t1 = Ticket.builder("S1", "Назад у майбутнє", "A1", "Марія")
+        Ticket t1 = Ticket.builder("S1", "Месники: Сходження Доктора Дума (2026)", "A1", "Марія")
                 .id("TKT-111111")
-                .carPlate("KA1234AA")
+                .phoneNumber("+380 95 555 44 33")
                 .tariffType(TariffType.VIP)
                 .popcorn(true)
                 .promoCode("RETRO10")
-                .totalPrice(382.5)
+                .totalPrice(394.2)
                 .build();
         writer.save(t1);
 
@@ -49,7 +49,7 @@ class JsonTicketAdapterTest {
         Path file = tempDir.resolve("tickets.json");
         JsonTicketAdapter repo = new JsonTicketAdapter(file);
 
-        Ticket ticket = Ticket.builder("S1", "Фільм", "B3", "Олег").id("TKT-222222").totalPrice(250).build();
+        Ticket ticket = Ticket.builder("S1", "Фільм", "B3", "Олег").id("TKT-222222").totalPrice(260).build();
         repo.save(ticket);
 
         ticket.markPaid();

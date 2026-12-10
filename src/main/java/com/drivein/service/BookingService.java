@@ -11,11 +11,8 @@ import java.util.Locale;
 
 public class BookingService {
 
-    private static final int DEFAULT_ROWS = 3;
-    private static final int DEFAULT_BAYS_PER_ROW = 6;
-    private static final double FIRST_SCREENING_PRICE = 250.0;
-    private static final double SECOND_SCREENING_PRICE = 270.0;
-    private static final double THIRD_SCREENING_PRICE = 220.0;
+    private static final int HALL_ROWS = 6;
+    private static final int SEATS_PER_ROW = 10;
 
     private final TicketRepository repository;
     private final PricingCalculator calculator;
@@ -28,12 +25,14 @@ public class BookingService {
         this.repository = repository;
         this.calculator = calculator;
         this.screenings = List.of(
-                new Screening("S1", "Назад у майбутнє (1985)", "Пт, 21:00", "104.5 FM",
-                        FIRST_SCREENING_PRICE, DEFAULT_ROWS, DEFAULT_BAYS_PER_ROW),
-                new Screening("S2", "Кримінальне чтиво (1994)", "Сб, 22:00", "101.9 FM",
-                        SECOND_SCREENING_PRICE, DEFAULT_ROWS, DEFAULT_BAYS_PER_ROW),
-                new Screening("S3", "Бріолін (1978)", "Нд, 20:30", "98.7 FM",
-                        THIRD_SCREENING_PRICE, DEFAULT_ROWS, DEFAULT_BAYS_PER_ROW)
+                new Screening("S1", "Месники: Сходження Доктора Дума (2026)", "Сьогодні, 19:30", "Зал 1 (IMAX)", 260.0, HALL_ROWS, SEATS_PER_ROW),
+                new Screening("S2", "Дюна: Частина третя (2026)", "Сьогодні, 21:00", "Зал 1 (IMAX)", 280.0, HALL_ROWS, SEATS_PER_ROW),
+                new Screening("S3", "Людина-павук: Абсолютно новий день (2026)", "Сьогодні, 18:15", "Зал 2 (Dolby Atmos)", 240.0, HALL_ROWS, SEATS_PER_ROW),
+                new Screening("S4", "Одіссея (2026)", "Завтра, 20:00", "Зал 1 (IMAX)", 270.0, HALL_ROWS, SEATS_PER_ROW),
+                new Screening("S5", "Голодні ігри: Світанок жнив (2026)", "Завтра, 19:00", "Зал 3 (2D)", 210.0, HALL_ROWS, SEATS_PER_ROW),
+                new Screening("S6", "Шрек 5 (2026)", "Сб, 16:00", "Зал 4 (3D)", 190.0, HALL_ROWS, SEATS_PER_ROW),
+                new Screening("S7", "Історія іграшок 5 (2026)", "Нд, 14:30", "Зал 4 (2D)", 180.0, HALL_ROWS, SEATS_PER_ROW),
+                new Screening("S8", "Диявол носить Prada 2 (2026)", "Пт, 20:45", "Зал 2 (Dolby Atmos)", 220.0, HALL_ROWS, SEATS_PER_ROW)
         );
     }
 
@@ -48,26 +47,26 @@ public class BookingService {
 
     public synchronized Ticket book(
             String screeningId,
-            String bayCode,
+            String seatCode,
             String customerName,
-            String carPlate,
+            String phoneNumber,
             TariffType tariff,
             boolean popcorn,
             String promoCode
     ) {
         Screening screening = requireScreening(screeningId);
-        if (!screening.hasBay(bayCode)) {
-            throw new IllegalArgumentException("Паркомісце не існує: " + bayCode);
+        if (!screening.hasSeat(seatCode)) {
+            throw new IllegalArgumentException("Місце у залі не існує: " + seatCode);
         }
 
-        String normalizedBay = bayCode.trim().toUpperCase(Locale.ROOT);
-        if (repository.findActive(screening.id(), normalizedBay).isPresent()) {
-            throw new IllegalStateException("Паркомісце " + normalizedBay + " вже зайняте!");
+        String normalizedSeat = seatCode.trim().toUpperCase(Locale.ROOT);
+        if (repository.findActive(screening.id(), normalizedSeat).isPresent()) {
+            throw new IllegalStateException("Місце " + normalizedSeat + " вже зайняте!");
         }
 
         double price = calculator.calculate(screening.basePrice(), tariff, popcorn, promoCode);
-        Ticket ticket = Ticket.builder(screening.id(), screening.title(), normalizedBay, customerName)
-                .carPlate(carPlate)
+        Ticket ticket = Ticket.builder(screening.id(), screening.title(), normalizedSeat, customerName)
+                .phoneNumber(phoneNumber)
                 .tariffType(tariff)
                 .popcorn(popcorn)
                 .promoCode(promoCode)
@@ -100,22 +99,22 @@ public class BookingService {
                 .findFirst()
                 .orElse(null);
 
-        String fm = screening == null ? "-" : screening.fmFrequency();
+        String hall = screening == null ? "-" : screening.hallName();
         String time = screening == null ? "-" : screening.dateTime();
 
-        return "=== КВИТОК АВТОКІНОТЕАТРУ «РЕТРО ЕКРАН» ===\n"
-                + "Номер квитка: " + ticket.getId() + "\n"
-                + "Фільм:        " + ticket.getMovieTitle() + "\n"
-                + "Час показу:   " + time + "\n"
-                + "FM-частота:   " + fm + "\n"
-                + "Паркомісце:   " + ticket.getBayCode() + "\n"
-                + "Відвідувач:   " + ticket.getCustomerName() + "\n"
-                + "Номер авто:   " + (ticket.getCarPlate().isBlank() ? "не вказано" : ticket.getCarPlate()) + "\n"
-                + "Тариф:        " + ticket.getTariffType().getLabel() + "\n"
-                + "Попкорн:      " + (ticket.isPopcorn() ? "Так" : "Ні") + "\n"
-                + "Статус:       " + ticket.getStatus().getLabel() + "\n"
-                + "Сума:         " + ticket.getTotalPrice() + " грн\n"
-                + "===========================================\n";
+        return "=== КВИТОК КІНОТЕАТРУ «СІНЕМА ХОЛ» ===\n"
+                + "Номер квитка:   " + ticket.getId() + "\n"
+                + "Фільм:          " + ticket.getMovieTitle() + "\n"
+                + "Час сеансу:     " + time + "\n"
+                + "Кінозал:        " + hall + "\n"
+                + "Місце в залі:   " + ticket.getSeatCode() + "\n"
+                + "Відвідувач:     " + ticket.getCustomerName() + "\n"
+                + "Номер телефону: " + (ticket.getPhoneNumber().isBlank() ? "не вказано" : ticket.getPhoneNumber()) + "\n"
+                + "Тариф:          " + ticket.getTariffType().getLabel() + "\n"
+                + "Попкорн:        " + (ticket.isPopcorn() ? "Так" : "Ні") + "\n"
+                + "Статус:         " + ticket.getStatus().getLabel() + "\n"
+                + "Сума:           " + ticket.getTotalPrice() + " грн\n"
+                + "======================================\n";
     }
 
     private Screening requireScreening(String screeningId) {

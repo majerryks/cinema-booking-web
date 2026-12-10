@@ -8,8 +8,8 @@ class TicketTest {
 
     @Test
     void builderCreatesValidTicketAndTrimsFields() {
-        Ticket ticket = Ticket.builder("S1", "Назад у майбутнє", "a1", "  Іван Петренко ")
-                .carPlate("aa1234bb")
+        Ticket ticket = Ticket.builder("S1", "Месники: Сходження Доктора Дума (2026)", "a1", "  Іван Петренко ")
+                .phoneNumber(" +380 67 123 45 67 ")
                 .tariffType(TariffType.VIP)
                 .popcorn(true)
                 .promoCode("retro10")
@@ -17,9 +17,9 @@ class TicketTest {
                 .build();
 
         assertNotNull(ticket.getId());
-        assertEquals("A1", ticket.getBayCode());
+        assertEquals("A1", ticket.getSeatCode());
         assertEquals("Іван Петренко", ticket.getCustomerName());
-        assertEquals("AA1234BB", ticket.getCarPlate());
+        assertEquals("+380 67 123 45 67", ticket.getPhoneNumber());
         assertEquals("RETRO10", ticket.getPromoCode());
         assertEquals(TicketStatus.RESERVED, ticket.getStatus());
     }
@@ -33,20 +33,20 @@ class TicketTest {
     }
 
     @Test
-    void screeningValidatesFirstLastAndInvalidBays() {
-        Screening screening = new Screening("S1", "Фільм", "21:00", "104.5 FM", 250, 3, 6);
+    void screeningValidatesFirstLastAndInvalidSeats() {
+        Screening screening = new Screening("S1", "Фільм", "19:30", "Зал 1 (IMAX)", 260, 6, 10);
 
-        assertTrue(screening.hasBay("A1"));
-        assertTrue(screening.hasBay("C6"));
-        assertFalse(screening.hasBay("A0"));
-        assertFalse(screening.hasBay("A7"));
-        assertFalse(screening.hasBay("D1"));
-        assertFalse(screening.hasBay(null));
+        assertTrue(screening.hasSeat("A1"));
+        assertTrue(screening.hasSeat("F10"));
+        assertFalse(screening.hasSeat("A0"));
+        assertFalse(screening.hasSeat("A11"));
+        assertFalse(screening.hasSeat("G1"));
+        assertFalse(screening.hasSeat(null));
     }
 
     @Test
     void ticketStatusTransitionsPreventDoublePayOrCancel() {
-        Ticket ticket = Ticket.builder("S1", "Фільм", "B2", "Анна").totalPrice(250).build();
+        Ticket ticket = Ticket.builder("S1", "Фільм", "B2", "Анна").totalPrice(260).build();
 
         ticket.markPaid();
         assertEquals(TicketStatus.PAID, ticket.getStatus());
