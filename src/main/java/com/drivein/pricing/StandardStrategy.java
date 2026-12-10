@@ -10,6 +10,6 @@ public class StandardStrategy implements PricingStrategy {
 
     @Override
     public double apply(double basePrice) {
-        throw new UnsupportedOperationException("Not implemented");
+        return basePrice;
     }
 }
