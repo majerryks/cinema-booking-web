@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Автокінотеатр «Ретро Екран» — Бронювання місць</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            background-color: #f3f5f8;
+            color: #222;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1050px;
+            margin: 0 auto;
+        }
+        header {
+            background: #ffffff;
+            border: 1px solid #d9e0e7;
+            border-radius: 8px;
+            padding: 16px 20px;
+            margin-bottom: 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        header h1 {
+            margin: 0;
+            font-size: 22px;
+            color: #1f3b5c;
+        }
+        header p {
+            margin: 4px 0 0;
+            font-size: 13px;
+            color: #666;
+        }
+        .layout {
+            display: grid;
+            grid-template-columns: 1.35fr 1fr;
+            gap: 18px;
+            margin-bottom: 18px;
+        }
+        @media (max-width: 820px) {
+            .layout { grid-template-columns: 1fr; }
+        }
+        .card {
+            background: #ffffff;
+            border: 1px solid #d9e0e7;
+            border-radius: 8px;
+            padding: 18px;
+        }
+        .card h2 {
+            margin-top: 0;
+            font-size: 17px;
+            color: #1f3b5c;
+            border-bottom: 1px solid #edf0f4;
+            padding-bottom: 8px;
+        }
+        .screen-bar {
+            background: #2c4a6e;
+            color: #fff;
+            text-align: center;
+            padding: 8px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 13px;
+            margin-bottom: 16px;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+        .bay {
+            padding: 10px 4px;
+            border-radius: 6px;
+            border: 1px solid #bbb;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+            text-align: center;
+        }
+        .bay small {
+            display: block;
+            font-weight: normal;
+            font-size: 11px;
+            margin-top: 2px;
+        }
+        .bay.free { background: #e8f7ee; border-color: #34a853; color: #14532d; }
+        .bay.free:hover { background: #d1f0dd; }
+        .bay.selected { background: #fff3cd; border-color: #e0a800; color: #664d03; border-width: 2px; }
+        .bay.reserved { background: #e8eefc; border-color: #4a6cf7; color: #1e3a8a; }
+        .bay.paid { background: #fde8e8; border-color: #e53e3e; color: #7f1d1d; }
+        .legend {
+            display: flex;
+            gap: 14px;
+            flex-wrap: wrap;
+            font-size: 12px;
+            color: #555;
+        }
+        .legend span { display: inline-flex; align-items: center; gap: 5px; }
+        .dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+        .field { margin-bottom: 11px; }
+        .field label { display: block; font-size: 13px; margin-bottom: 4px; color: #333; }
+        .field input[type="text"], .field select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        .price-box {
+            background: #f8fafc;
+            border: 1px solid #dbe2ea;
+            border-radius: 6px;
+            padding: 10px 12px;
+            margin: 12px 0;
+            font-size: 15px;
+        }
+        .price-box strong { font-size: 20px; color: #1f3b5c; }
+        .btn {
+            padding: 9px 14px;
+            border: none;
+            border-radius: 5px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .btn-book { background: #2563eb; color: #fff; width: 100%; }
+        .btn-book:hover { background: #1d4ed8; }
+        .btn-sm { padding: 5px 9px; font-size: 12px; margin-right: 4px; }
+        .btn-pay { background: #16a34a; color: #fff; }
+        .btn-cancel { background: #dc2626; color: #fff; }
+        .btn-txt { background: #475569; color: #fff; text-decoration: none; display: inline-block; }
+        .msg { margin-top: 10px; font-size: 13px; min-height: 18px; }
+        .msg.ok { color: #15803d; }
+        .msg.err { color: #dc2626; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        th, td {
+            border-bottom: 1px solid #e5e7eb;
+            padding: 8px 6px;
+            text-align: left;
+        }
+        th { background: #f8fafc; color: #334155; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div>
+            <h1>Автокінотеатр «Ретро Екран»</h1>
+            <p>Бронювання паркомісць на кінопокази просто неба</p>
+        </div>
+        <div>
+            <label for="screeningSelect" style="font-size: 13px; margin-right: 6px;">Сеанс:</label>
+            <select id="screeningSelect" style="padding: 7px 10px; font-size: 14px; border-radius: 5px; border: 1px solid #cbd5e1;"></select>
+        </div>
+    </header>
+
+    <div class="layout">
+        <div class="card">
+            <h2>Схема паркомісць (<span id="freeCounter">0 / 18</span> вільно)</h2>
+            <div class="screen-bar">ЕКРАН АВТОКІНОТЕАТРУ • <span id="fmBadge">104.5 FM</span></div>
+            <div id="parkingGrid" class="grid"></div>
+            <div class="legend">
+                <span><i class="dot" style="background:#34a853"></i> Вільне</span>
+                <span><i class="dot" style="background:#e0a800"></i> Обране</span>
+                <span><i class="dot" style="background:#4a6cf7"></i> Заброньовано</span>
+                <span><i class="dot" style="background:#e53e3e"></i> Оплачено</span>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Оформлення квитка</h2>
+            <p style="font-size: 13px; color: #555; margin-top: 0;">
+                Обране місце: <strong id="selectedBayText">не обрано</strong>
+            </p>
+
+            <div class="field">
+                <label for="customerName">Ім'я відвідувача *</label>
+                <input type="text" id="customerName" placeholder="Наприклад: Олександр">
+            </div>
+
+            <div class="field">
+                <label for="carPlate">Номер авто (необов'язково)</label>
+                <input type="text" id="carPlate" placeholder="AA1234BB">
+            </div>
+
+            <div class="field">
+                <label for="tariffSelect">Тариф</label>
+                <select id="tariffSelect">
+                    <option value="STANDARD">Стандартний</option>
+                    <option value="STUDENT">Студентський (-20%)</option>
+                    <option value="VIP">VIP-місце (+30%)</option>
+                </select>
+            </div>
+
+            <div class="field">
+                <label><input type="checkbox" id="popcornCheck"> Додати попкорн (+100 грн)</label>
+            </div>
+
+            <div class="field">
+                <label for="promoCode">Промокод (RETRO10 або SALE20)</label>
+                <input type="text" id="promoCode" placeholder="Введіть промокод">
+            </div>
+
+            <div class="price-box">
+                До сплати: <strong id="priceValue">0 грн</strong>
+            </div>
+
+            <button class="btn btn-book" onclick="bookSelectedBay()">Забронювати місце</button>
+            <div id="messageBox" class="msg"></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Список бронювань (зберігається в data/tickets.json)</h2>
+        <table>
+            <thead>
+            <tr>
+                <th>ID</th>
+                <th>Фільм</th>
+                <th>Місце</th>
+                <th>Відвідувач</th>
+                <th>Тариф</th>
+                <th>Сума</th>
+                <th>Статус</th>
+                <th>Дії</th>
+            </tr>
+            </thead>
+            <tbody id="ticketsBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    let state = { screenings: [], tickets: [] };
+    let selectedBay = null;
+
+    const tariffNames = { STANDARD: "Стандартний", STUDENT: "Студентський", VIP: "VIP" };
+    const statusNames = { RESERVED: "Заброньовано", PAID: "Оплачено", CANCELLED: "Скасовано" };
+
+    async function loadState() {
+        const res = await fetch('/api/state');
+        state = await res.json();
+        const select = document.getElementById('screeningSelect');
+        const currentId = select.value || (state.screenings[0] && state.screenings[0].id);
+
+        select.innerHTML = state.screenings.map(s =>
+            `<option value="${s.id}">${s.title} • ${s.dateTime} (${s.basePrice} грн)</option>`
+        ).join('');
+        if (currentId) select.value = currentId;
+
+        renderGrid();
+        renderTable();
+        updatePrice();
+    }
+
+    function currentScreening() {
+        const id = document.getElementById('screeningSelect').value;
+        return state.screenings.find(s => s.id === id);
+    }
+
+    function renderGrid() {
+        const screening = currentScreening();
+        if (!screening) return;
+
+        document.getElementById('fmBadge').textContent = screening.fmFrequency;
+        const activeMap = {};
+        state.tickets
+            .filter(t => t.screeningId === screening.id && t.status !== 'CANCELLED')
+            .forEach(t => activeMap[t.bayCode] = t);
+
+        const total = screening.rows * screening.baysPerRow;
+        const free = total - Object.keys(activeMap).length;
+        document.getElementById('freeCounter').textContent = `${free} / ${total}`;
+
+        const grid = document.getElementById('parkingGrid');
+        grid.innerHTML = '';
+
+        for (let r = 0; r < screening.rows; r++) {
+            const rowChar = String.fromCharCode(65 + r);
+            for (let n = 1; n <= screening.baysPerRow; n++) {
+                const code = rowChar + n;
+                const ticket = activeMap[code];
+                const btn = document.createElement('button');
+                btn.className = 'bay';
+
+                if (ticket) {
+                    const isPaid = ticket.status === 'PAID';
+                    btn.classList.add(isPaid ? 'paid' : 'reserved');
+                    btn.innerHTML = `${code}<small>${isPaid ? 'Оплачено' : 'Бронь'}</small>`;
+                    btn.title = `${ticket.customerName} (${ticket.id})`;
+                } else {
+                    const isSelected = selectedBay === code;
+                    btn.classList.add(isSelected ? 'selected' : 'free');
+                    btn.innerHTML = `${code}<small>${isSelected ? 'Обрано' : 'Вільно'}</small>`;
+                    btn.onclick = () => selectBay(code);
+                }
+                grid.appendChild(btn);
+            }
+        }
+    }
+
+    function selectBay(code) {
+        selectedBay = code;
+        document.getElementById('selectedBayText').textContent = code;
+        renderGrid();
+        updatePrice();
+    }
+
+    async function updatePrice() {
+        const screening = currentScreening();
+        if (!screening) return;
+        const params = new URLSearchParams({
+            screeningId: screening.id,
+            tariff: document.getElementById('tariffSelect').value,
+            popcorn: document.getElementById('popcornCheck').checked,
+            promo: document.getElementById('promoCode').value
+        });
+        const res = await fetch('/api/price?' + params.toString());
+        const data = await res.json();
+        if (res.ok) {
+            document.getElementById('priceValue').textContent = data.price.toFixed(2) + ' грн';
+        }
+    }
+
+    async function bookSelectedBay() {
+        if (!selectedBay) {
+            showMessage('Спочатку натисніть на вільне паркомісце на схемі.', true);
+            return;
+        }
+        const screening = currentScreening();
+        const body = {
+            screeningId: screening.id,
+            bayCode: selectedBay,
+            customerName: document.getElementById('customerName').value,
+            carPlate: document.getElementById('carPlate').value,
+            tariff: document.getElementById('tariffSelect').value,
+            popcorn: document.getElementById('popcornCheck').checked,
+            promoCode: document.getElementById('promoCode').value
+        };
+        const res = await fetch('/api/book', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            showMessage(data.error || 'Помилка бронювання', true);
+            return;
+        }
+        selectedBay = null;
+        document.getElementById('selectedBayText').textContent = 'не обрано';
+        document.getElementById('customerName').value = '';
+        document.getElementById('carPlate').value = '';
+        document.getElementById('promoCode').value = '';
+        document.getElementById('popcornCheck').checked = false;
+        showMessage(`Місце ${data.bayCode} заброньовано! Квиток ${data.id}.`, false);
+        await loadState();
+    }
+
+    async function ticketAction(endpoint, id) {
+        const res = await fetch(`${endpoint}?id=${encodeURIComponent(id)}`, { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) {
+            showMessage(data.error || 'Помилка операції', true);
+            return;
+        }
+        showMessage(`Статус квитка ${id} оновлено: ${statusNames[data.status]}.`, false);
+        await loadState();
+    }
+
+    function renderTable() {
+        const body = document.getElementById('ticketsBody');
+        const active = state.tickets.filter(t => t.status !== 'CANCELLED');
+        if (active.length === 0) {
+            body.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#777;">Активних бронювань поки немає</td></tr>';
+            return;
+        }
+        body.innerHTML = active.map(t => `
+            <tr>
+                <td>${t.id}</td>
+                <td>${t.movieTitle}</td>
+                <td><strong>${t.bayCode}</strong></td>
+                <td>${t.customerName}${t.carPlate ? ' (' + t.carPlate + ')' : ''}</td>
+                <td>${tariffNames[t.tariffType] || t.tariffType}</td>
+                <td>${t.totalPrice.toFixed(2)} грн</td>
+                <td>${statusNames[t.status] || t.status}</td>
+                <td>
+                    ${t.status === 'RESERVED' ? `<button class="btn btn-sm btn-pay" onclick="ticketAction('/api/pay','${t.id}')">Оплатити</button>` : ''}
+                    <button class="btn btn-sm btn-cancel" onclick="ticketAction('/api/cancel','${t.id}')">Скасувати</button>
+                    <a class="btn btn-sm btn-txt" href="/api/receipt?id=${encodeURIComponent(t.id)}">Квиток .txt</a>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    function showMessage(text, isError) {
+        const box = document.getElementById('messageBox');
+        box.textContent = text;
+        box.className = 'msg ' + (isError ? 'err' : 'ok');
+    }
+
+    document.getElementById('screeningSelect').addEventListener('change', () => {
+        selectedBay = null;
+        document.getElementById('selectedBayText').textContent = 'не обрано';
+        renderGrid();
+        updatePrice();
+    });
+    document.getElementById('tariffSelect').addEventListener('change', updatePrice);
+    document.getElementById('popcornCheck').addEventListener('change', updatePrice);
+    document.getElementById('promoCode').addEventListener('input', updatePrice);
+
+    loadState();
+</script>
+</body>
+</html>
