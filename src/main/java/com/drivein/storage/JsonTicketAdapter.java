@@ -33,36 +33,19 @@ public class JsonTicketAdapter implements TicketRepository {
         if (ticket == null) {
             throw new IllegalArgumentException("Квиток не може бути null");
         }
-        List<Ticket> tickets = new ArrayList<>(findAll());
-        boolean replaced = false;
-        for (int i = 0; i < tickets.size(); i++) {
-            if (tickets.get(i).getId().equals(ticket.getId())) {
-                tickets.set(i, ticket);
-                replaced = true;
-                break;
-            }
-        }
-        if (!replaced) {
-            tickets.add(ticket);
-        }
-        try {
-            if (filePath.getParent() != null) {
-                Files.createDirectories(filePath.getParent());
-            }
-            mapper.writeValue(filePath.toFile(), tickets);
-            return ticket;
-        } catch (IOException e) {
-            throw new IllegalStateException("Помилка запису у файл: " + filePath, e);
-        }
+        List<Ticket> updated = upsert(findAll(), ticket);
+        writeAll(updated);
+        return ticket;
     }
 
     @Override
     public synchronized Optional<Ticket> findById(String id) {
-        if (id == null || id.isBlank()) {
+        if (isBlank(id)) {
             return Optional.empty();
         }
+        String trimmedId = id.trim();
         return findAll().stream()
-                .filter(t -> t.getId().equals(id.trim()))
+                .filter(t -> t.getId().equals(trimmedId))
                 .findFirst();
     }
 
@@ -83,14 +66,42 @@ public class JsonTicketAdapter implements TicketRepository {
 
     @Override
     public synchronized Optional<Ticket> findActive(String screeningId, String bayCode) {
-        if (screeningId == null || screeningId.isBlank() || bayCode == null || bayCode.isBlank()) {
+        if (isBlank(screeningId) || isBlank(bayCode)) {
             return Optional.empty();
         }
-        String code = bayCode.trim().toUpperCase(Locale.ROOT);
+        String normalizedScreening = screeningId.trim();
+        String normalizedBay = bayCode.trim().toUpperCase(Locale.ROOT);
         return findAll().stream()
                 .filter(t -> t.getStatus().isActive())
-                .filter(t -> t.getScreeningId().equals(screeningId.trim()))
-                .filter(t -> t.getBayCode().equals(code))
+                .filter(t -> t.getScreeningId().equals(normalizedScreening))
+                .filter(t -> t.getBayCode().equals(normalizedBay))
                 .findFirst();
+    }
+
+    private List<Ticket> upsert(List<Ticket> existing, Ticket ticket) {
+        List<Ticket> result = new ArrayList<>(existing);
+        for (int i = 0; i < result.size(); i++) {
+            if (result.get(i).getId().equals(ticket.getId())) {
+                result.set(i, ticket);
+                return result;
+            }
+        }
+        result.add(ticket);
+        return result;
+    }
+
+    private void writeAll(List<Ticket> tickets) {
+        try {
+            if (filePath.getParent() != null) {
+                Files.createDirectories(filePath.getParent());
+            }
+            mapper.writeValue(filePath.toFile(), tickets);
+        } catch (IOException e) {
+            throw new IllegalStateException("Помилка запису у файл: " + filePath, e);
+        }
+    }
+
+    private static boolean isBlank(String text) {
+        return text == null || text.isBlank();
     }
 }
