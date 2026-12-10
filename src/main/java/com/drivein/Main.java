@@ -25,7 +25,7 @@ public class Main {
         WebServer server = new WebServer(PORT, bookingService);
         server.start();
 
-        System.out.println("Автокінотеатр «Ретро Екран» запущено!");
+        System.out.println("Кінотеатр «Сінема Хол» запущено!");
         System.out.println("Відкрийте у Google Chrome: " + APP_URL);
         openBrowserIfSupported();
     }

@@ -8,10 +8,10 @@ public record Screening(
         String id,
         String title,
         String dateTime,
-        String fmFrequency,
+        String hallName,
         double basePrice,
         int rows,
-        int baysPerRow
+        int seatsPerRow
 ) {
     private static final char FIRST_ROW = 'A';
 
@@ -22,16 +22,16 @@ public record Screening(
         if (basePrice <= 0) {
             throw new IllegalArgumentException("Базова ціна має бути більшою за 0");
         }
-        if (rows < 1 || baysPerRow < 1) {
-            throw new IllegalArgumentException("Розміри майданчика мають бути додатними");
+        if (rows < 1 || seatsPerRow < 1) {
+            throw new IllegalArgumentException("Розміри залу мають бути додатними");
         }
     }
 
-    public boolean hasBay(String bayCode) {
-        if (bayCode == null || bayCode.isBlank()) {
+    public boolean hasSeat(String seatCode) {
+        if (seatCode == null || seatCode.isBlank()) {
             return false;
         }
-        String code = bayCode.trim().toUpperCase(Locale.ROOT);
+        String code = seatCode.trim().toUpperCase(Locale.ROOT);
         if (code.length() < 2) {
             return false;
         }
@@ -41,17 +41,17 @@ public record Screening(
         }
         try {
             int number = Integer.parseInt(code.substring(1));
-            return number >= 1 && number <= baysPerRow;
+            return number >= 1 && number <= seatsPerRow;
         } catch (NumberFormatException e) {
             return false;
         }
     }
 
-    public List<String> allBayCodes() {
+    public List<String> allSeatCodes() {
         List<String> codes = new ArrayList<>();
         for (int r = 0; r < rows; r++) {
             char rowLetter = (char) (FIRST_ROW + r);
-            for (int n = 1; n <= baysPerRow; n++) {
+            for (int n = 1; n <= seatsPerRow; n++) {
                 codes.add(rowLetter + String.valueOf(n));
             }
         }

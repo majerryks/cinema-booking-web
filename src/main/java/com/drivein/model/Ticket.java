@@ -1,9 +1,12 @@
 package com.drivein.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class Ticket {
 
     private static final String ID_PREFIX = "TKT-";
@@ -12,9 +15,9 @@ public class Ticket {
     private String id;
     private String screeningId;
     private String movieTitle;
-    private String bayCode;
+    private String seatCode;
     private String customerName;
-    private String carPlate;
+    private String phoneNumber;
     private TariffType tariffType;
     private boolean popcorn;
     private String promoCode;
@@ -29,9 +32,9 @@ public class Ticket {
         this.id = builder.id;
         this.screeningId = builder.screeningId;
         this.movieTitle = builder.movieTitle;
-        this.bayCode = builder.bayCode;
+        this.seatCode = builder.seatCode;
         this.customerName = builder.customerName;
-        this.carPlate = builder.carPlate;
+        this.phoneNumber = builder.phoneNumber;
         this.tariffType = builder.tariffType;
         this.popcorn = builder.popcorn;
         this.promoCode = builder.promoCode;
@@ -39,8 +42,8 @@ public class Ticket {
         this.status = builder.status;
     }
 
-    public static Builder builder(String screeningId, String movieTitle, String bayCode, String customerName) {
-        return new Builder(screeningId, movieTitle, bayCode, customerName);
+    public static Builder builder(String screeningId, String movieTitle, String seatCode, String customerName) {
+        return new Builder(screeningId, movieTitle, seatCode, customerName);
     }
 
     public void markPaid() {
@@ -60,9 +63,9 @@ public class Ticket {
     public String getId() { return id; }
     public String getScreeningId() { return screeningId; }
     public String getMovieTitle() { return movieTitle; }
-    public String getBayCode() { return bayCode; }
+    public String getSeatCode() { return seatCode; }
     public String getCustomerName() { return customerName; }
-    public String getCarPlate() { return carPlate; }
+    public String getPhoneNumber() { return phoneNumber == null ? "" : phoneNumber; }
     public TariffType getTariffType() { return tariffType; }
     public boolean isPopcorn() { return popcorn; }
     public String getPromoCode() { return promoCode; }
@@ -78,9 +81,9 @@ public class Ticket {
                 && Objects.equals(id, other.id)
                 && Objects.equals(screeningId, other.screeningId)
                 && Objects.equals(movieTitle, other.movieTitle)
-                && Objects.equals(bayCode, other.bayCode)
+                && Objects.equals(seatCode, other.seatCode)
                 && Objects.equals(customerName, other.customerName)
-                && Objects.equals(carPlate, other.carPlate)
+                && Objects.equals(getPhoneNumber(), other.getPhoneNumber())
                 && tariffType == other.tariffType
                 && Objects.equals(promoCode, other.promoCode)
                 && status == other.status;
@@ -88,32 +91,32 @@ public class Ticket {
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, screeningId, movieTitle, bayCode, customerName,
-                carPlate, tariffType, popcorn, promoCode, totalPrice, status);
+        return Objects.hash(id, screeningId, movieTitle, seatCode, customerName,
+                getPhoneNumber(), tariffType, popcorn, promoCode, totalPrice, status);
     }
 
     public static class Builder {
         private String id;
         private final String screeningId;
         private final String movieTitle;
-        private final String bayCode;
+        private final String seatCode;
         private final String customerName;
-        private String carPlate = "";
+        private String phoneNumber = "";
         private TariffType tariffType = TariffType.STANDARD;
         private boolean popcorn = false;
         private String promoCode = "";
         private double totalPrice;
         private TicketStatus status = TicketStatus.RESERVED;
 
-        private Builder(String screeningId, String movieTitle, String bayCode, String customerName) {
+        private Builder(String screeningId, String movieTitle, String seatCode, String customerName) {
             this.screeningId = screeningId;
             this.movieTitle = movieTitle;
-            this.bayCode = bayCode;
+            this.seatCode = seatCode;
             this.customerName = customerName;
         }
 
         public Builder id(String id) { this.id = id; return this; }
-        public Builder carPlate(String carPlate) { this.carPlate = carPlate == null ? "" : carPlate.trim().toUpperCase(Locale.ROOT); return this; }
+        public Builder phoneNumber(String phoneNumber) { this.phoneNumber = phoneNumber == null ? "" : phoneNumber.trim(); return this; }
         public Builder tariffType(TariffType tariffType) { this.tariffType = tariffType; return this; }
         public Builder popcorn(boolean popcorn) { this.popcorn = popcorn; return this; }
         public Builder promoCode(String promoCode) { this.promoCode = promoCode == null ? "" : promoCode.trim().toUpperCase(Locale.ROOT); return this; }
@@ -127,8 +130,8 @@ public class Ticket {
             if (movieTitle == null || movieTitle.isBlank()) {
                 throw new IllegalArgumentException("Назва фільму обов'язкова");
             }
-            if (bayCode == null || bayCode.isBlank()) {
-                throw new IllegalArgumentException("Код паркомісця обов'язковий");
+            if (seatCode == null || seatCode.isBlank()) {
+                throw new IllegalArgumentException("Номер місця обов'язковий");
             }
             if (customerName == null || customerName.isBlank()) {
                 throw new IllegalArgumentException("Ім'я відвідувача не може бути порожнім");
@@ -146,13 +149,13 @@ public class Ticket {
             Builder clean = new Builder(
                     screeningId.trim(),
                     movieTitle.trim(),
-                    bayCode.trim().toUpperCase(Locale.ROOT),
+                    seatCode.trim().toUpperCase(Locale.ROOT),
                     customerName.trim()
             );
             clean.id = (id == null || id.isBlank())
                     ? ID_PREFIX + UUID.randomUUID().toString().substring(0, ID_LENGTH).toUpperCase(Locale.ROOT)
                     : id.trim();
-            clean.carPlate = carPlate;
+            clean.phoneNumber = phoneNumber;
             clean.tariffType = tariffType;
             clean.popcorn = popcorn;
             clean.promoCode = promoCode;
