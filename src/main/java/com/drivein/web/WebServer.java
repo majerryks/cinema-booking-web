@@ -14,6 +14,8 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +27,7 @@ public class WebServer {
     private static final int HTTP_CONFLICT = 409;
     private static final int HTTP_METHOD_NOT_ALLOWED = 405;
     private static final String INDEX_RESOURCE = "/web/index.html";
+    private static final Path FALLBACK_INDEX_PATH = Path.of("src", "main", "resources", "web", "index.html");
 
     private final int port;
     private final BookingService bookingService;
@@ -56,19 +59,29 @@ public class WebServer {
     }
 
     private void handleIndex(HttpExchange exchange) throws IOException {
+        byte[] html = loadIndexHtml();
+        if (html == null) {
+            sendText(exchange, HTTP_BAD_REQUEST, "Не знайдено index.html", "text/plain; charset=utf-8");
+            return;
+        }
+        exchange.getResponseHeaders().set("Content-Type", "text/html; charset=utf-8");
+        exchange.getResponseHeaders().set("Cache-Control", "no-store, no-cache, must-revalidate");
+        exchange.sendResponseHeaders(HTTP_OK, html.length);
+        try (OutputStream out = exchange.getResponseBody()) {
+            out.write(html);
+        }
+    }
+
+    private byte[] loadIndexHtml() throws IOException {
         try (InputStream in = getClass().getResourceAsStream(INDEX_RESOURCE)) {
-            if (in == null) {
-                sendText(exchange, HTTP_BAD_REQUEST, "Не знайдено index.html", "text/plain; charset=utf-8");
-                return;
-            }
-            byte[] html = in.readAllBytes();
-            exchange.getResponseHeaders().set("Content-Type", "text/html; charset=utf-8");
-            exchange.getResponseHeaders().set("Cache-Control", "no-store, no-cache, must-revalidate");
-            exchange.sendResponseHeaders(HTTP_OK, html.length);
-            try (OutputStream out = exchange.getResponseBody()) {
-                out.write(html);
+            if (in != null) {
+                return in.readAllBytes();
             }
         }
+        if (Files.exists(FALLBACK_INDEX_PATH)) {
+            return Files.readAllBytes(FALLBACK_INDEX_PATH);
+        }
+        return null;
     }
 
     private void handleState(HttpExchange exchange) throws IOException {
